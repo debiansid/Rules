@@ -67,18 +67,35 @@ jobs:
           ref: master
           fetch-depth: 0
           filter: blob:none
+      - name: Check Beta source secret configured
+        id: beta_secret
+        env:
+          BLOCKADS_BETA_SOURCE_TEMPLATE: ${{ secrets.BLOCKADS_BETA_SOURCE_TEMPLATE }}
+        run: |
+          if [ -n "$BLOCKADS_BETA_SOURCE_TEMPLATE" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::BLOCKADS_BETA_SOURCE_TEMPLATE secret 未配置，跳过 Beta 同步（配置后自动恢复）；formal job 不受影响。"
+          fi
       - uses: ./.github/actions/setup-runtime
+        if: steps.beta_secret.outputs.configured == 'true'
       - name: Capture generation inputs
+        if: steps.beta_secret.outputs.configured == 'true'
         run: python3 .github/scripts/publish-generated.py capture --kind modules-beta --state "$RUNNER_TEMP/beta-publish.json"
       - name: Check Loon conversion bridge
+        if: steps.beta_secret.outputs.configured == 'true'
         run: node --test .github/tests/loon-convert.cjs
       - name: Convert and aggregate Beta sources
+        if: steps.beta_secret.outputs.configured == 'true'
         env:
           BLOCKADS_BETA_SOURCE_TEMPLATE: ${{ secrets.BLOCKADS_BETA_SOURCE_TEMPLATE }}
         run: python3 .github/scripts/sync-modules-beta.py
       - name: Validate Beta publication
+        if: steps.beta_secret.outputs.configured == 'true'
         run: python3 .github/scripts/validate.py
       - name: Publish validated Beta module
+        if: steps.beta_secret.outputs.configured == 'true'
         run: >-
           python3 .github/scripts/publish-generated.py publish
           --state "$RUNNER_TEMP/beta-publish.json"
