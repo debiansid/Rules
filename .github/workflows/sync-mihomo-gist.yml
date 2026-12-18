@@ -57,6 +57,18 @@ jobs:
         with:
           ref: master
           persist-credentials: false
+      - name: Check Gist secrets configured
+        id: gist_secrets
+        env:
+          MIHOMO_GIST_ID: ${{ secrets.MIHOMO_GIST_ID }}
+          GIST_TOKEN: ${{ secrets.GIST_TOKEN }}
+        run: |
+          if [ -n "$MIHOMO_GIST_ID" ] && [ -n "$GIST_TOKEN" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::MIHOMO_GIST_ID/GIST_TOKEN secret 未配置，跳过 Gist 发布（配置后自动恢复）；测试与生成校验仍会运行。"
+          fi
       - uses: ./.github/actions/setup-runtime
       - name: Check private publication and overlay generation
         run: python3 -m unittest discover -s .github/tests -p 'test_mihomo_*.py'
@@ -67,6 +79,7 @@ jobs:
           --overlay .github/scripts/sync-config/Enhanced/myscript.overlay.json
           --output "$RUNNER_TEMP/mihomo.yaml"
       - name: Update private Gist
+        if: steps.gist_secrets.outputs.configured == 'true'
         env:
           MIHOMO_GIST_ID: ${{ secrets.MIHOMO_GIST_ID }}
           GIST_TOKEN: ${{ secrets.GIST_TOKEN }}
